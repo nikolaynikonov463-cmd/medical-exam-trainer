@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Тренажёр для подготовки к дифференцированному зачёту по МДК 03.01">
+  <title>Тренажёр МДК 03.01</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header class="top">
+    <div class="top-inner">
+      <button class="brand" id="home"><img src="icon.svg" alt="" width="42" height="42"><span>Тренажёр<small>МДК 03.01</small></span></button>
+      <div class="top-actions">
+        <button class="button quiet" id="history">История</button>
+        <button class="button icon" id="theme" aria-label="Переключить тему"></button>
+      </div>
+    </div>
+  </header>
+  <main id="main" class="shell" aria-busy="true">
+    <p>Загружаем базу вопросов…</p>
+  </main>
+  <p id="storage-warning" class="shell warning" role="status" hidden></p>
+  <footer class="shell footer"><span>МДК 03.01</span><span>Прогресс хранится в этом браузере</span></footer>
+  <dialog id="finish-dialog">
+    <form method="dialog">
+      <h2>Завершить тест?</h2>
+      <p id="finish-summary"></p>
+      <div class="actions">
+        <button class="button secondary" value="cancel" autofocus>Вернуться к тесту</button>
+        <button class="button primary" value="finish">Завершить</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>
