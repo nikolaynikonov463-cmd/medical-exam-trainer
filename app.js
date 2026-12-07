@@ -13,6 +13,7 @@ const icons = {
 };
 
 let bank;
+let pendingQuestions;
 let state = { active: null, history: [] };
 let view = 'home';
 let clockStart;
@@ -107,8 +108,15 @@ function navigate(next) {
   window.scrollTo(0, 0);
 }
 
-function answeredCount() {
-  return state.active.items.filter(item => item.selected.length).length;
+function progressCounts() {
+  const assessable = state.active.items.filter(item => !pendingQuestions.has(item.question.id));
+  const answered = assessable.filter(item => item.selected.length).length;
+  return { answered, assessable: assessable.length };
+}
+
+function excludeFromResult(item) {
+  const pending = pendingQuestions.get(item.id);
+  return pending ? { id: pending.id, text: pending.text, selected: [], correct: [], status: 'excluded' } : item;
 }
 
 function action(name, label, style = 'secondary') {
@@ -118,6 +126,7 @@ function action(name, label, style = 'secondary') {
 function renderHome() {
   navigate('home');
   const active = state.active;
+  const progress = active && progressCounts();
   main.innerHTML = `
     <section class="hero">
       <svg class="hero-mark" viewBox="0 0 160 160" fill="none" aria-hidden="true">
@@ -127,7 +136,7 @@ function renderHome() {
       </svg>
       <p class="eyebrow">МДК 03.01 · Подготовка к зачёту</p>
       <h1>Медико-социальная<br>реабилитация и абилитация</h1>
-      <p>${active ? `Ответы сохранены. Пройдено ${answeredCount()} из ${active.items.length}.` :
+      <p>${active ? `Ответы сохранены. Пройдено ${progress.answered} из ${progress.assessable} оцениваемых вопросов.` :
         'Пройдите пробный зачёт и разберите ответы по ключам исходного сборника.'}</p>
       <div class="actions">
         ${active ? action('resume', 'Продолжить тест →', 'primary') : action('full', 'Начать тест →', 'primary')}
@@ -167,15 +176,18 @@ function begin(questions, mode) {
 }
 
 function updateProgress() {
-  const total = state.active.items.length;
-  const answered = answeredCount();
-  main.querySelector('#answered').textContent = `Пройдено ${answered} из ${total}`;
-  main.querySelector('#remaining').textContent = `Осталось ${total - answered}`;
-  main.querySelector('progress').value = answered;
+  const { answered, assessable } = progressCounts();
+  main.querySelector('#answered').textContent = `Пройдено ${answered} из ${assessable}`;
+  main.querySelector('#remaining').textContent = `Осталось ${assessable - answered}`;
+  const progress = main.querySelector('progress');
+  progress.max = Math.max(1, assessable);
+  progress.value = answered;
   main.querySelectorAll('.number').forEach((button, index) => {
-    const done = state.active.items[index].selected.length > 0;
+    const item = state.active.items[index];
+    const pending = pendingQuestions.has(item.question.id);
+    const done = !pending && item.selected.length > 0;
     button.classList.toggle('done', done);
-    button.setAttribute('aria-label', `Вопрос ${index + 1}, ${done ? 'есть ответ' : 'без ответа'}`);
+    button.setAttribute('aria-label', `Вопрос ${index + 1}, ${pending ? 'ожидает уточнения' : done ? 'есть ответ' : 'без ответа'}`);
   });
 }
 
@@ -184,6 +196,7 @@ function renderTest(focus = false) {
   const active = state.active;
   const { index, items } = active;
   const { question, order, selected } = items[index];
+  const pending = pendingQuestions.get(question.id);
   const multi = question.correct.length > 1;
   const expanded = main.querySelector('.navigator details')?.open ?? innerWidth > 820;
   main.innerHTML = `
@@ -191,15 +204,15 @@ function renderTest(focus = false) {
       <section class="panel question">
         <p class="eyebrow">Вопрос ${index + 1} из ${items.length}</p>
         <div class="progress-labels" aria-live="polite"><p id="answered"></p><p id="remaining"></p></div>
-        <progress max="${items.length}" aria-label="Прогресс тестирования"></progress>
-        <h1 id="question-title" tabindex="-1">${html(question.text)}</h1>
-        <p id="answer-hint">Выберите ${multi ? 'все подходящие варианты' : 'один вариант'}.</p>
+        <progress aria-label="Прогресс по оцениваемым вопросам"></progress>
+        <h1 id="question-title" tabindex="-1">${html(pending?.text ?? question.text)}</h1>
+        ${pending ? '<p>Вопрос временно исключён из оценки.</p>' : `<p id="answer-hint">Выберите ${multi ? 'все подходящие варианты' : 'один вариант'}.</p>
         <div role="group" aria-labelledby="question-title" aria-describedby="answer-hint">
           ${order.map(option => `<label class="option">
             <input type="${multi ? 'checkbox' : 'radio'}" name="answer" value="${option}" ${selected.includes(option) ? 'checked' : ''}>
             <span>${html(question.options[option])}</span>
           </label>`).join('')}
-        </div>
+        </div>`}
         <div class="actions">
           <button type="button" class="button secondary" data-step="-1" ${index === 0 ? 'disabled' : ''}>← Назад</button>
           ${index + 1 < items.length ? '<button type="button" class="button primary" data-step="1">Далее →</button>' :
@@ -228,15 +241,18 @@ function complete() {
     at: Date.now(),
     mode: active.mode,
     elapsed: active.elapsed,
-    items: active.items.map(({ question, selected }) => ({
-      id: question.id,
-      text: question.text,
-      selected: selected.map(index => question.options[index]),
-      correct: question.correct.map(index => question.options[index]),
-      status: !selected.length ? 'skipped' :
-        selected.length === question.correct.length && question.correct.every(index => selected.includes(index)) ?
-          'correct' : 'wrong',
-    })),
+    items: active.items.map(({ question, selected }) => {
+      if (pendingQuestions.has(question.id)) return excludeFromResult(question);
+      return {
+        id: question.id,
+        text: question.text,
+        selected: selected.map(index => question.options[index]),
+        correct: question.correct.map(index => question.options[index]),
+        status: !selected.length ? 'skipped' :
+          selected.length === question.correct.length && question.correct.every(index => selected.includes(index)) ?
+            'correct' : 'wrong',
+      };
+    }),
   };
   state.history.unshift(result);
   state.active = null;
@@ -245,21 +261,24 @@ function complete() {
 }
 
 function tally(result) {
-  const stats = { total: result.items.length, correct: 0, wrong: 0, skipped: 0 };
-  for (const item of result.items) stats[item.status]++;
-  stats.percent = new Intl.NumberFormat('ru', { maximumFractionDigits: 1 })
-    .format(100 * stats.correct / stats.total) + '%';
+  const stats = { total: result.items.length, correct: 0, wrong: 0, skipped: 0, excluded: 0 };
+  for (const item of result.items) stats[excludeFromResult(item).status]++;
+  stats.assessed = stats.total - stats.excluded;
+  stats.percent = stats.assessed ? new Intl.NumberFormat('ru', { maximumFractionDigits: 1 })
+    .format(100 * stats.correct / stats.assessed) + '%' : '—';
   return stats;
 }
 
 function renderResult(result) {
   navigate('result');
   const stats = tally(result);
-  const wrongIds = new Set(result.items.filter(item => item.status === 'wrong').map(item => item.id));
+  const items = result.items.map(excludeFromResult);
+  const wrongIds = new Set(items.filter(item => item.status === 'wrong').map(item => item.id));
   const retryQuestions = bank.filter(question => wrongIds.has(question.id));
-  const labels = { correct: 'Верно', wrong: 'Неверно', skipped: 'Пропущено' };
+  const labels = { correct: 'Верно', wrong: 'Неверно', skipped: 'Пропущено', excluded: 'Не оценивается' };
   const metrics = [
-    ['Всего вопросов', stats.total], ['Правильных', stats.correct, 'correct'],
+    ['Всего вопросов', stats.total], ...(stats.excluded ? [['Оценивалось', stats.assessed]] : []),
+    ['Правильных', stats.correct, 'correct'],
     ['Неправильных', stats.wrong, 'wrong'], ['Пропущено', stats.skipped],
     ['Доля правильных', stats.percent], ['Затрачено', duration(result.elapsed)],
   ];
@@ -275,11 +294,11 @@ function renderResult(result) {
     </section>
     <div class="section-heading"><h2>Разбор ответов</h2></div>
     <div class="result-list">
-      ${result.items.map((item, index) => `<article class="panel review">
+      ${items.map((item, index) => `<article class="panel review">
         <span class="eyebrow">${index + 1}. ${labels[item.status]} · Сборник № ${item.id}</span>
         <h3>${html(item.text)}</h3>
-        <p class="${item.status}"><strong>Ваш ответ</strong> · ${item.selected.length ? item.selected.map(html).join(' / ') : 'Не выбран'}</p>
-        <p class="correct"><strong>По ключу</strong> · ${item.correct.map(html).join(' / ')}</p>
+        ${item.status === 'excluded' ? '' : `<p class="${item.status}"><strong>Ваш ответ</strong> · ${item.selected.length ? item.selected.map(html).join(' / ') : 'Не выбран'}</p>
+        <p class="correct"><strong>По ключу</strong> · ${item.correct.map(html).join(' / ')}</p>`}
       </article>`).join('')}
     </div>`;
   main.querySelector('[data-action="retry"]')?.addEventListener('click', () => begin(retryQuestions, 'retry'));
@@ -296,7 +315,7 @@ function renderHistory() {
         const stats = tally(result);
         return `<article class="panel history-row">
           <div><h2>${result.mode === 'retry' ? 'Работа над ошибками' : 'Полный тест'}</h2>
-          <p>${formatDate.format(result.at)} · ${stats.correct} из ${stats.total} · ${stats.percent}</p></div>
+          <p>${formatDate.format(result.at)} · ${stats.correct} из ${stats.assessed} · ${stats.percent}</p></div>
           <button type="button" class="button secondary" data-result="${index}">Посмотреть разбор</button>
         </article>`;
       }).join('') : '<p class="panel">Завершённые попытки появятся здесь.</p>'}
@@ -334,10 +353,9 @@ main.addEventListener('click', event => {
   } else if (command === 'resume') {
     renderTest(true);
   } else if (command === 'finish') {
-    const total = state.active.items.length;
-    const answered = answeredCount();
+    const { answered, assessable } = progressCounts();
     document.querySelector('#finish-summary').textContent =
-      `Пройдено ${answered} из ${total}. Пропущено ${total - answered}. После завершения откроется разбор ответов.`;
+      `Пройдено ${answered} из ${assessable}. Пропущено ${assessable - answered}. После завершения откроется разбор ответов.`;
     dialog.returnValue = '';
     dialog.showModal();
   }
@@ -387,6 +405,7 @@ try {
   const data = await response.json();
   if (!Array.isArray(data) || !data.length) throw new Error('В базе нет вопросов');
   bank = data;
+  pendingQuestions = new Map(bank.filter(question => question.pending).map(question => [question.id, question]));
   renderHome();
 } catch (error) {
   console.error(error);
