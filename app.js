@@ -1,3 +1,5 @@
+import { mountStudyGuide } from './study-guide.js';
+
 const main = document.querySelector('#main');
 const dialog = document.querySelector('#finish-dialog');
 const warning = document.querySelector('#storage-warning');
@@ -194,6 +196,7 @@ function renderHome() {
         ${startButton('random', random ? 'Продолжить случайный тест' : '20 случайных вопросов')}
         ${action('mistakes', 'Работа над ошибками')}
         ${action('statistics', 'Статистика')}
+        ${action('guide', 'Вопросы и ответы')}
       </div>
     </section>
     <div class="section-heading"><h2>Блоки вопросов</h2></div>
@@ -215,6 +218,14 @@ function renderHome() {
         </article>`;
       }).join('')}
     </section>`;
+}
+
+function renderGuide() {
+  navigate('guide');
+  const section = document.createElement('div');
+  section.className = 'guide';
+  main.replaceChildren(section);
+  mountStudyGuide(section, bank, blocks, html);
 }
 
 function begin(questions, mode) {
@@ -487,6 +498,8 @@ main.addEventListener('click', event => {
     startMode(mode);
   } else if (command === 'home') {
     renderHome();
+  } else if (command === 'guide') {
+    renderGuide();
   } else if (command === 'statistics' || command === 'mistakes') {
     renderStatistics(command === 'mistakes');
   } else if (command === 'review-all') {
@@ -508,6 +521,7 @@ dialog.addEventListener('close', () => {
   if (dialog.returnValue === 'finish' && state.attempts[currentMode]) complete();
 });
 document.querySelector('#home').addEventListener('click', () => bank && renderHome());
+document.querySelector('#guide').addEventListener('click', () => bank && renderGuide());
 document.querySelector('#history').addEventListener('click', () => bank && renderHistory());
 document.querySelector('#theme').addEventListener('click', () => {
   const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
@@ -535,7 +549,7 @@ window.addEventListener('storage', event => {
   if (view === 'test' && state.attempts[currentMode]) renderTest();
   else if (view === 'history') renderHistory();
   else if (view === 'statistics' || view === 'mistakes') renderStatistics(view === 'mistakes');
-  else if (view !== 'result') renderHome();
+  else if (view !== 'result' && view !== 'guide') renderHome();
 });
 setInterval(() => {
   if (clockStart === undefined) return;
