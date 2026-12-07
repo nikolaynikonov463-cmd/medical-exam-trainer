@@ -86,9 +86,6 @@ main { min-height: 60vh; padding-block: 36px 26px; }
 .section-heading { gap: 10px; justify-content: space-between; margin-block: 29px 13px; flex-wrap: wrap; }
 .section-heading h2 { font-size: 1.3rem; }
 .overview { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
-.overview h3 { font-size: 1.05rem; margin-block: 12px 6px; }
-.tile-icon { display: inline-grid; place-items: center; width: 37px; height: 37px; background: var(--soft); color: var(--brand); border-radius: 10px; }
-.tile-icon svg { width: 20px; height: 20px; }
 .test-grid { display: grid; grid-template-columns: minmax(0, 1fr) 302px; align-items: start; gap: 17px; }
 .test-grid .panel { min-width: 0; }
 .progress-labels { justify-content: space-between; gap: 12px; margin: 7px 0 8px; font-size: .9rem; }
@@ -146,4 +143,17 @@ dialog .actions, .result-head .actions { flex-wrap: wrap; }
   .overview { grid-template-columns: 1fr; gap: 8px; }
   .progress-labels { flex-wrap: wrap; gap: 2px 8px; }
   .numbers { max-height: 230px; }
+}
+
+.block-card { display: grid; align-content: start; gap: 7px; }
+.block-card h3 { margin: 0; font-size: 1.2rem; }
+.block-status { font-weight: 650; color: var(--brand); }
+.block-card dl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 4px 0 10px; }
+.block-card dt { color: var(--muted); font-size: .82rem; }
+.block-card dd { margin: 0; font-weight: 750; }
+.best-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 10px; margin: 0; list-style: none; }
+.best-list li { display: flex; justify-content: space-between; gap: 10px; border-bottom: 1px solid var(--line); padding-block: 5px; }
+.navigator details { margin-top: 8px; }
+@media (min-width: 561px) and (max-width: 820px) {
+  .block-grid { grid-template-columns: repeat(2, 1fr); }
 }
